@@ -1,0 +1,45 @@
+{
+  "minViews": 1000000,
+  "packs": {
+    "music": {
+      "label": "Music",
+      "ids": ["kJQP7kiw5Fk","RgKAFK5djSk","JGwWNGJdvx8","OPf0YbXqDm0","k85mRPqvMbE","hT_nvWreIhg","09R8_2nJtjg","CevxZvSJLk8","0KSOMA3QBU0","2Vv-BfVoq4g","fRh_vgS2dFE","RBumgq5yVrA","aJOTlE1K90k","pRpeEdMmmQ0","lp-EO5I60KA","YQHsXMglC9A","60ItHLz5WEA","PT2_F-1esPk","4NRXx6U8ABQ","fJ9rUzIMcZQ","hTWKbfoikeg","kXYiU_JCYtU","eVTXPUF4Oz4","1w7OgIMMRc4","8SbUC-UaAxE","8UVNT4wvIGY","2vjPBrBU-TM","nYh-n7EOtMA","YqeW9_5kURI","7wtfhZwyrcc","fKopy74weus","ktvTqknDobU","nfWlot6h_JM","e-ORhEE9VVg","HCjNJDNzw8Y","Pkh8UtuejGw","w2Ov5jzm3j8","DyDfgMOUjCI","E07s5ZYygMg","TUVcZfQe-Kw","kTJczUoc26U","H5v3kku4y6Q","G7KNmW9a75Y","kffacxfA7G4","qrO4YZeyl0I","dQw4w9WgXcQ"],
+      "playlists": []
+    },
+    "kpop": {
+      "label": "K-pop",
+      "ids": ["9bZkp7q19f0","ASO_zypdnsQ","gdZLi9oWNZg","WMweEpGlu_U","IHNzOHi8sJs","2S24-y0Ij3Y","ioNng23DkIM","ekr2nIex040"],
+      "playlists": [
+        {"id": "UUOmHUn--16B90oW2L6FRR3A", "max": 50, "note": "BLACKPINK uploads"},
+        {"id": "UU3IZKseVpdzPSBaWxBxundA", "max": 50, "note": "HYBE LABELS uploads"}
+      ]
+    },
+    "latin": {
+      "label": "Latin",
+      "ids": ["NUsoVlDFqZg","DUT5rEU6pqM","6Mgqbai3fKo","wnJ6LuUFpMo","ixkoVwKQaJg","DiItGE3eAyQ","7zp1TbLFPp8"],
+      "playlists": []
+    },
+    "kids": {
+      "label": "Kids",
+      "ids": ["XqZsoesa55w","e_04ZrNroTo","WRVsOCh907o","F4tHL8reNCs","hq3yfQnllfQ","KYniUCGPGLs"],
+      "playlists": [
+        {"id": "UUbCmjCuTUZos6Inko4u57UQ", "max": 50, "note": "Cocomelon uploads"}
+      ]
+    },
+    "creators": {
+      "label": "Creators",
+      "ids": ["0e3GPea1Tyg","9bqk6ZUsKyA","iogcY_4xGjo","PHgc8Q6qTjc","6Dh-RL__uN4"],
+      "playlists": [
+        {"id": "UUX6OQ3DkcsbYNE6H8uQQuVA", "max": 50, "note": "MrBeast uploads"},
+        {"id": "UU-lHJZR3Gqxm24_Vd_AJ5Yw", "max": 50, "note": "PewDiePie uploads"},
+        {"id": "UURijo3ddMTht_IHyNSNXpNQ", "max": 50, "note": "Dude Perfect uploads"},
+        {"id": "UU7_YxT-KID8kRbqZo7MyscQ", "max": 50, "note": "Markiplier uploads"}
+      ]
+    },
+    "viral": {
+      "label": "Viral classics",
+      "ids": ["jNQXAC9IVRw","_OBlgSz8sSM","dMH0bHeiRNg","txqiwrbYGrs","J---aiyznGQ","QH2-TGUlwu4","EwTZ2xpQwpA","kfVsfOSbJY0","jofNR_WkoCE","oavMtUWDBTM","kHmvkRoEowc","OQSNhk5ICTI","a1Y73sPHKxw","hMtZfW2z9dw"],
+      "playlists": []
+    }
+  }
+}

@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ViewGuessr</title>
+<meta name="description" content="Two YouTube videos, one question: which has more views? Daily challenge, endless mode and themed packs.">
+<meta property="og:title" content="ViewGuessr – which YouTube video has more views?">
+<meta property="og:description" content="A daily guessing game. Pick the bigger video, guess its views, share your score.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#0f0f10);--panel:light-dark(#ffffff,#1c1c1f);--ink:light-dark(#141414,#f3f3f3);--mute:light-dark(#5d5d62,#a3a3aa);--red:#ff2a2a;--ok:#1fbf6a;--line:light-dark(#dedad3,#2c2c31)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;letter-spacing:.01em}
+button,select{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px clamp(16px,4vw,40px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-family:Anton,Impact,sans-serif;font-size:28px}
+.logo i{display:grid;place-items:center;width:40px;height:28px;background:var(--red);border-radius:8px}
+.logo i::after{content:"";border-left:12px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.hud{display:flex;gap:18px;align-items:center;font-weight:600;color:var(--mute);font-size:14px}
+.hud b{display:block;color:var(--ink);font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;line-height:1.1}
+.ghost{min-height:44px;padding:0 16px;border-radius:99px;border:2px solid var(--line);background:none;color:var(--ink);font-weight:800}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:14px clamp(16px,4vw,40px) 0}
+.tabs button{min-height:44px;padding:0 18px;border-radius:99px;border:0;background:var(--panel);color:var(--ink);font-weight:800}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs small{font-weight:600;opacity:.7;margin-left:4px}
+.opts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:10px 16px 0;font-size:14px;font-weight:600;color:var(--mute)}
+.opts label{display:flex;align-items:center;gap:6px}
+.opts select{min-height:40px;font-size:16px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--ink);padding:0 8px}
+
+main{max-width:1240px;margin:0 auto;padding:14px clamp(16px,4vw,40px) 40px}
+.prompt{text-align:center;margin:6px 0 18px}
+.prompt h1{font-size:clamp(32px,5vw,52px);margin:0}
+.prompt p{margin:6px 0 0;color:var(--mute)}
+.arena{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:stretch}
+.vs{align-self:center;font-family:Anton,Impact,sans-serif;font-size:30px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg)}
+@media(max-width:700px){.arena{grid-template-columns:minmax(0,1fr)}.vs{justify-self:center;width:46px;height:46px;font-size:22px;margin:-6px 0}}
+.card{display:flex;flex-direction:column;background:var(--panel);border:3px solid transparent;border-radius:16px;overflow:hidden;transition:transform .15s,border-color .15s}
+.card.live{cursor:pointer}
+.card.live:hover{transform:translateY(-3px);border-color:var(--line)}
+.card.pick{border-color:var(--red)}
+.card.win{border-color:var(--ok)}
+.thumb{position:relative;aspect-ratio:16/9;display:flex;align-items:flex-end;padding:16px;overflow:hidden;background:#000}
+.thumb img,.thumb iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+.thumb .tt{position:relative;font-family:Anton,Impact,sans-serif;font-size:clamp(24px,3.4vw,40px);line-height:1;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35);text-transform:uppercase;max-width:85%}
+.thumb .blob{position:absolute;border-radius:50%;opacity:.35}
+.thumb .yr{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.8);color:#fff;font-size:13px;font-weight:600;padding:2px 7px;border-radius:5px}
+.meta{padding:14px 16px 6px;display:grid;gap:2px}
+.meta .t{font-weight:800;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+.meta .c{color:var(--mute);font-size:14px}
+.views{margin-top:8px;font-family:Anton,Impact,sans-serif;font-size:clamp(28px,4vw,40px);line-height:1;min-height:40px}
+.views small{font-family:Inter,sans-serif;font-size:14px;color:var(--mute);font-weight:600;margin-left:4px}
+.views.hid{color:var(--mute)}
+.tag{justify-self:start;margin-top:6px;font-size:13px;font-weight:800;padding:2px 9px;border-radius:99px;color:#fff}
+.tag.y{background:var(--ok)}.tag.n{background:var(--red)}
+.acts{display:flex;gap:8px;padding:8px 16px 16px;margin-top:auto}
+.acts button{min-height:44px;padding:0 16px;border-radius:99px;border:0;font-weight:800}
+.acts .pk{background:var(--red);color:#fff;flex:1}
+.acts .pv{background:var(--bg);color:var(--ink)}
+
+.est{margin:20px auto 0;max-width:760px;background:var(--panel);border-radius:16px;padding:18px 20px}
+.est label{font-weight:800;display:block}
+.est .val{font-family:Anton,Impact,sans-serif;font-size:44px;line-height:1.1;margin:4px 0 8px;color:var(--red)}
+input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+.ticks{position:relative;height:20px;color:var(--mute);font-size:13px}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{min-height:46px;padding:0 22px;border:0;border-radius:99px;background:var(--red);color:#fff;font-weight:800;font-size:16px}
+.btn.alt{background:var(--ink);color:var(--bg)}
+.pts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 2px}
+.pts div{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mute);font-weight:600}
+.pts b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:28px;color:var(--ink)}
+.bar{height:10px;background:var(--bg);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .8s}
+.links{font-size:14px;color:var(--mute)}
+.links a{color:inherit}
+
+.end{max-width:760px;margin:0 auto;background:var(--panel);border-radius:16px;padding:22px}
+.end h2{font-size:clamp(40px,7vw,64px);margin:0;color:var(--red)}
+.end h2 small{font-size:24px;color:var(--mute)}
+.grid5{font-size:30px;letter-spacing:4px;margin:10px 0 0}
+.rows{display:grid;gap:8px;margin:16px 0}
+.r{display:grid;grid-template-columns:6em minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:14px}
+.r .tr{height:14px;background:var(--bg);border-radius:99px;overflow:hidden}
+.r .tr i{display:block;height:100%;background:var(--red)}
+.r b{text-align:right}
+.legend{font-size:13px;color:var(--mute)}
+.cd{margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--bg);font-weight:600}
+.cd b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:26px;margin-left:6px}
+textarea{width:100%;font:16px/1.4 Inter,sans-serif;margin-top:10px;padding:10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin-top:22px;text-align:center}
+
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px;z-index:10}
+.sheet{width:min(560px,100%);max-height:90vh;overflow:auto;background:var(--panel);border-radius:18px;padding:22px}
+.sheet h3{font-size:36px;margin:0 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpis div{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mute);font-weight:600}
+.kpis b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:30px;color:var(--ink);line-height:1.1}
+.dist{display:grid;gap:6px;margin-top:8px}
+.dist .d{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.dist .d span:last-child{background:var(--red);color:#fff;font-weight:800;border-radius:6px;padding:2px 8px;text-align:right;min-width:2em}
+.sheet h4{margin:18px 0 4px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i></i>ViewGuessr</div>
+  <div class="hud">
+    <div><span id="hL1">Round</span><b id="hRound">–</b></div>
+    <div><span id="hL2">Score</span><b id="hScore">0</b></div>
+    <div>Streak<b id="hStreak">0</b></div>
+    <button class="ghost" id="statsBtn">Stats</button>
+  </div>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-m="daily">Daily <small id="dailyNo"></small></button>
+  <button role="tab" data-m="practice">Practice</button>
+  <button role="tab" data-m="endless">Endless</button>
+</nav>
+<div class="opts" id="opts">
+  <label>Pack <select id="packSel"></select></label>
+  <label>Difficulty <select id="diffSel">
+    <option value="easy">Easy (big gaps)</option>
+    <option value="normal">Normal</option>
+    <option value="hard">Hard (close calls)</option>
+  </select></label>
+</div>
+
+<main>
+  <div class="prompt">
+    <h1 id="qTitle">Loading videos…</h1>
+    <p id="qSub"></p>
+  </div>
+  <div class="arena" id="arena" hidden>
+    <div class="card" id="cA"></div>
+    <div class="vs">VS</div>
+    <div class="card" id="cB"></div>
+  </div>
+
+  <section class="est" id="est" aria-live="polite" hidden>
+    <div id="estBox">
+      <label for="slider" id="estLabel">How many views does it have?</label>
+      <div class="val" id="estVal">1B</div>
+      <input type="range" id="slider" min="6" max="10.4" step="0.005" value="8.5">
+      <div class="ticks" id="ticks"></div>
+      <div class="row"><button class="btn" id="lockBtn">Lock in guess</button><button class="btn alt" id="backBtn">Change pick</button></div>
+    </div>
+    <div id="result" hidden>
+      <div class="pts" id="ptsGrid">
+        <div>Pick<b id="pPick">0</b></div>
+        <div>Estimate<b id="pEst">0</b></div>
+        <div>Round<b id="pRound">0</b></div>
+      </div>
+      <div class="bar" id="pBarWrap"><i id="pBar"></i></div>
+      <p id="pNote"></p>
+      <div class="row"><button class="btn" id="nextBtn">Next round</button><span class="links" id="watch"></span></div>
+    </div>
+  </section>
+
+  <section class="end" id="end" hidden>
+    <h2 id="endScore">0</h2>
+    <div class="grid5" id="endGrid"></div>
+    <p id="endMsg"></p>
+    <div class="rows" id="endRows"></div>
+    <p class="legend" id="legend">🟩 right pick and close estimate · 🟨 right pick, estimate way off · 🟥 wrong pick</p>
+    <div class="row">
+      <button class="btn" id="shareBtn">Share result</button>
+      <button class="btn alt" id="againBtn">Play again</button>
+    </div>
+    <textarea id="shareTxt" rows="4" hidden aria-label="Result to copy"></textarea>
+    <div class="cd" id="cdBox" hidden>Next daily challenge in<b id="cd">--:--:--</b></div>
+  </section>
+
+  <p class="note" id="dataNote"></p>
+</main>
+
+<div class="ov" id="ov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+    <h3 id="stTitle">Your stats</h3>
+    <div class="kpis" id="kpis"></div>
+    <h4>Score distribution (daily + practice)</h4>
+    <div class="dist" id="dist"></div>
+    <div class="row"><button class="btn alt" id="closeStats">Close</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n>=1e9?(n/1e9).toFixed(n>=1e10?1:2).replace(/\.?0+$/,'')+'B':n>=1e6?(n/1e6).toFixed(n>=1e8?0:1).replace(/\.0$/,'')+'M':Math.round(n/1e3)+'K';
+const fmtLog=l=>fmt(10**l);
+const ROUNDS=5,DAILY_DIFF=['easy','normal','normal','hard','hard'],MIN_PACK=6;
+const SMIN=6,SMAX=10.4;
+
+// ---------- dates & seeded random ----------
+const dayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=dayKey();
+const yesterday=(()=>{const d=new Date();d.setDate(d.getDate()-1);return dayKey(d)})();
+const puzzleNo=(()=>{const d=new Date();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,11,14))/864e5)+1})();
+function rngFrom(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r=Math.random){for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const hueOf=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
+
+// ---------- saved stats & settings ----------
+const DEF={games:0,total:0,best:0,dist:[0,0,0,0,0],streak:0,bestStreak:0,lastDay:null,endlessBest:0,daily:{}};
+let S={...DEF},SET={pack:'all',diff:'normal'};
+try{S={...DEF,...JSON.parse(localStorage.getItem('vg2')||'{}')};SET={...SET,...JSON.parse(localStorage.getItem('vg-set')||'{}')}}catch(e){}
+const save=()=>{try{localStorage.setItem('vg2',JSON.stringify(S));localStorage.setItem('vg-set',JSON.stringify(SET))}catch(e){}};
+const liveStreak=()=>S.lastDay===today||S.lastDay===yesterday?S.streak:0;
+
+// ---------- data ----------
+let V=[],META={},PACKS={};
+let mode='daily',rng=Math.random,pool=[],used=new Set(),round=0,total=0,pick=-1,pair=[],log=[],locked=false,timer=null;
+
+async function load(){
+  try{
+    const r=await fetch('data/videos.json',{cache:'no-cache'});
+    if(!r.ok)throw new Error(r.status);
+    META=await r.json();
+    V=META.videos.filter(v=>v.views>0);
+    if(V.length<10)throw new Error('too few videos');
+  }catch(e){
+    $('qTitle').textContent='Could not load the videos';
+    $('qSub').textContent='If you opened index.html straight from your computer, run it through a local server instead (for example: npx serve).';
+    return;
+  }
+  const counts={};for(const v of V)counts[v.pack]=(counts[v.pack]||0)+1;
+  PACKS=Object.fromEntries(Object.entries(META.packs||{}).filter(([k])=>counts[k]>=MIN_PACK));
+  $('packSel').innerHTML=`<option value="all">All videos (${V.length})</option>`+Object.entries(PACKS).map(([k,l])=>`<option value="${esc(k)}">${esc(l)} (${counts[k]})</option>`).join('');
+  if(SET.pack!=='all'&&!PACKS[SET.pack])SET.pack='all';
+  $('packSel').value=SET.pack;$('diffSel').value=SET.diff;
+  $('ticks').innerHTML=[6,7,8,9,10].map(x=>`<span style="left:${(x-SMIN)/(SMAX-SMIN)*100}%">${fmt(10**x)}</span>`).join('');
+  const d=new Date(META.updated);
+  $('dataNote').textContent=(META.sample?'Sample data from public lists. ':'')+`View counts updated ${isNaN(d)?'recently':d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}. Thumbnails and clips from YouTube.`;
+  start(S.daily[today]?'practice':'daily');
+}
+
+// ---------- game flow ----------
+function setTabs(){
+  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.m===mode);
+  $('dailyNo').textContent=`#${puzzleNo}${S.daily[today]?' ✓':''}`;
+  $('hStreak').textContent=liveStreak();
+  $('opts').hidden=mode==='daily';
+}
+function start(m){
+  mode=m;clearInterval(timer);setTabs();
+  $('end').hidden=true;$('shareTxt').hidden=true;$('est').hidden=true;
+  if(mode==='daily'&&S.daily[today]){log=S.daily[today].log;total=S.daily[today].score;round=ROUNDS;return showEnd()}
+  rng=mode==='daily'?rngFrom('vg'+today):Math.random;
+  const src=mode==='daily'||SET.pack==='all'?V:V.filter(v=>v.pack===SET.pack);
+  // daily: sort by id first so every player shuffles the same list
+  pool=mode==='daily'?[...src].sort((a,b)=>a.id<b.id?-1:1):[...src];
+  used=new Set();round=0;total=0;log=[];
+  $('arena').hidden=false;
+  next();
+}
+const ratio=(a,b)=>Math.max(a.views,b.views)/Math.min(a.views,b.views);
+function fits(a,b,diff){
+  if(a.views===b.views)return false;const q=ratio(a,b);
+  return diff==='easy'?q>=4:diff==='hard'?q<=1.6:q>=1.03;
+}
+function pickPair(diff){
+  let left=pool.filter(v=>!used.has(v));
+  if(left.length<2){used=new Set(pair);left=pool.filter(v=>!used.has(v))}
+  shuffle(left,rng);
+  for(const a of left.slice(0,40))for(const b of left)if(a!==b&&fits(a,b,diff))return rng()<.5?[a,b]:[b,a];
+  for(const a of left)for(const b of left)if(a!==b&&a.views!==b.views)return [a,b];
+  return [left[0],left[1]];
+}
+function hud(){
+  const e=mode==='endless';
+  $('hL1').textContent=e?'Pair':'Round';$('hL2').textContent=e?'Correct':'Score';
+  $('hRound').textContent=e?round:`${round} / ${ROUNDS}`;$('hScore').textContent=total;
+}
+function next(){
+  if(mode!=='endless'&&round>=ROUNDS)return finish();
+  const diff=mode==='daily'?DAILY_DIFF[round]:SET.diff;
+  pair=pickPair(diff);used.add(pair[0]);used.add(pair[1]);
+  round++;pick=-1;locked=false;hud();
+  $('qTitle').textContent='Which video has more views?';
+  $('qSub').textContent=mode==='endless'?'Keep picking the bigger video. One wrong pick ends the run.':
+    mode==='daily'?`Daily challenge #${puzzleNo}, round ${round}: ${diff==='easy'?'warm-up':diff==='hard'?'close call':'normal'}. Same matchups for everyone today.`:
+    'Pick the one you think wins, then guess its view count for bonus points.';
+  $('est').hidden=true;$('result').hidden=true;$('estBox').hidden=false;
+  $('lockBtn').hidden=false;$('backBtn').hidden=false;$('slider').disabled=false;
+  $('slider').value=8.5;showVal();
+  draw(false);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function thumb(v){
+  const yr=v.year?`<span class="yr">${v.year}</span>`:'';
+  if(v.id)return `<div class="thumb"><img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">${yr}</div>`;
+  const h=hueOf(v.title);
+  return `<div class="thumb" style="background:linear-gradient(135deg,hsl(${h} 80% 52%),hsl(${(h+40)%360} 75% 32%))">
+  <span class="blob" style="width:60%;height:110%;right:-12%;top:-30%;background:hsl(${(h+180)%360} 90% 70%)"></span>
+  <span class="tt">${esc(v.title)}</span>${yr}</div>`;
+}
+function card(el,i,reveal){
+  const v=pair[i],won=v.views>pair[1-i].views;
+  el.innerHTML=thumb(v)+`<div class="meta"><span class="t">${esc(v.title)}</span><span class="c">${esc(v.channel)}</span>
+  <span class="views ${reveal?'':'hid'}" data-v="${v.views}">${reveal?'0':'??? views'}</span>
+  ${reveal&&i===pick?`<span class="tag ${won?'y':'n'}">${won?'Your pick: correct':'Your pick: wrong'}</span>`:''}</div>
+  <div class="acts">${locked?'':`<button class="pk" data-i="${i}">${i===pick?'Picked':'Pick this'}</button>`}${v.id?`<button class="pv" data-i="${i}">Preview clip</button>`:''}</div>`;
+  el.classList.toggle('pick',i===pick&&!reveal);
+  el.classList.toggle('win',reveal&&won);
+  el.classList.toggle('live',!locked);
+}
+const draw=reveal=>{card($('cA'),0,reveal);card($('cB'),1,reveal)};
+function preview(i){
+  const v=pair[i],el=[$('cA'),$('cB')][i].querySelector('.thumb');
+  el.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?autoplay=1&mute=1&start=20&end=32&controls=0&rel=0&playsinline=1" title="Preview of ${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+}
+function choose(i){
+  if(locked||$('arena').hidden)return;pick=i;
+  if(mode==='endless')return reveal();
+  draw(false);
+  $('estLabel').textContent=`How many views does “${pair[i].title}” have?`;
+  $('est').hidden=false;
+  $('est').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+const showVal=()=>$('estVal').textContent=fmtLog(+$('slider').value);
+
+function reveal(){
+  if(pick<0)return;locked=true;
+  const mine=pair[pick],right=mine.views>pair[1-pick].views,e=mode==='endless';
+  const guess=+$('slider').value,d=Math.abs(guess-Math.log10(mine.views));
+  const pPick=right?500:0,pEst=e?0:Math.round(500*Math.exp(-d*3)),pr=pPick+pEst;
+  total+=e?(right?1:0):pr;
+  log.push({ok:right,pts:pr,est:pEst});
+  draw(true);countUp();hud();
+  $('qTitle').textContent=right?'Correct!':e?'Run over':'Not this time';
+  $('qSub').textContent=`${pair[0].title} vs ${pair[1].title}`;
+  $('est').hidden=false;$('estBox').hidden=true;$('result').hidden=false;
+  $('ptsGrid').hidden=e;$('pBarWrap').hidden=e;
+  if(!e){
+    $('pPick').textContent=pPick;$('pEst').textContent=pEst;$('pRound').textContent=pr;
+    $('pBar').style.width='0';requestAnimationFrame(()=>requestAnimationFrame(()=>$('pBar').style.width=pr/10+'%'));
+    const off=10**d;
+    $('pNote').textContent=`You guessed ${fmtLog(guess)}; it has ${fmt(mine.views)} (${off<1.05?'spot on':off.toFixed(1)+'× off'}).`;
+  }else $('pNote').textContent=right?`${total} in a row. Keep going.`:`You got ${total} right before this one. Best run: ${Math.max(S.endlessBest,total)}.`;
+  $('watch').innerHTML=pair.map(v=>`<a href="${v.id?'https://www.youtube.com/watch?v='+encodeURIComponent(v.id):'https://www.youtube.com/results?search_query='+encodeURIComponent(v.title+' '+v.channel)}" target="_blank" rel="noopener">Watch “${esc(v.title)}”</a>`).join(' · ');
+  const last=e?!right:round>=ROUNDS;
+  $('nextBtn').textContent=last?'See result':e?'Next pair':'Next round';
+  $('nextBtn').onclick=last?finish:next;
+  $('nextBtn').focus({preventScroll:true});
+}
+function countUp(){
+  const els=document.querySelectorAll('.views[data-v]'),t0=performance.now();
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const step=t=>{const k=reduce?1:Math.min(1,(t-t0)/900),e=1-(1-k)**3;
+    els.forEach(el=>{el.innerHTML=`${fmt(Math.max(+el.dataset.v*e,1e3))}<small>views</small>`});
+    if(k<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
+
+// ---------- end of game ----------
+function finish(){
+  if(mode==='endless'){S.endlessBest=Math.max(S.endlessBest,total)}
+  else{
+    if(mode==='daily'){
+      if(S.daily[today])return showEnd();
+      S.daily[today]={score:total,log};
+      S.streak=S.lastDay===yesterday?S.streak+1:S.lastDay===today?S.streak:1;
+      S.bestStreak=Math.max(S.bestStreak,S.streak);S.lastDay=today;
+    }
+    S.games++;S.total+=total;S.best=Math.max(S.best,total);S.dist[Math.min(4,Math.floor(total/1000))]++;
+  }
+  save();setTabs();showEnd();
+}
+const sq=r=>!r.ok?'🟥':r.est>=250?'🟩':'🟨';
+const link=()=>location.href.split(/[?#]/)[0];
+function shareText(){
+  if(mode==='endless')return `ViewGuessr Endless: ${total} in a row\n${'🟩'.repeat(Math.min(total,12))}🟥\n${link()}`;
+  const g=log.map(sq).join('');
+  return mode==='daily'?`ViewGuessr #${puzzleNo} ${total}/5000\n${g}${liveStreak()>1?`\n🔥 ${liveStreak()}-day streak`:''}\n${link()}`:`ViewGuessr practice ${total}/5000\n${g}\n${link()}`;
+}
+function showEnd(){
+  $('arena').hidden=true;$('est').hidden=true;$('end').hidden=false;
+  const e=mode==='endless';
+  $('qTitle').textContent=e?'Run over':mode==='daily'?`Daily #${puzzleNo} done`:'Game over';
+  $('qSub').textContent=e?`Best run: ${S.endlessBest}`:`${log.filter(r=>r.ok).length} of ${ROUNDS} picks right`;
+  $('endScore').innerHTML=e?`${total} <small>in a row</small>`:`${total} <small>/ 5000</small>`;
+  $('endGrid').textContent=e?'':log.map(sq).join('');
+  $('legend').hidden=e;
+  $('endMsg').textContent=e?(total>=10?'Unreal. You might be the algorithm.':total>=5?'Strong run.':'The algorithm strikes again. Run it back.'):
+    total>=4000?'YouTube-brain level. You clearly spend too much time here.':total>=2500?'Solid instincts.':'The algorithm is unpredictable. Run it back.';
+  $('endRows').innerHTML=e?'':log.map((r,i)=>`<div class="r"><span>Round ${i+1} ${sq(r)}</span><span class="tr"><i style="width:${r.pts/10}%"></i></span><b>${r.pts}</b></div>`).join('');
+  $('againBtn').textContent=mode==='daily'?'Play practice':'Play again';
+  $('shareBtn').textContent='Share result';
+  $('cdBox').hidden=mode!=='daily';
+  if(mode==='daily'){tick();timer=setInterval(tick,1000)}
+  hud();
+}
+function tick(){
+  const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),s=Math.max(0,(m-n)/1000|0);
+  if(dayKey(n)!==today){$('cd').textContent='ready, reload the page';return clearInterval(timer)}
+  $('cd').textContent=[s/3600|0,(s%3600)/60|0,s%60].map(x=>String(x).padStart(2,'0')).join(':');
+}
+async function share(){
+  const t=shareText();
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text:t});return}catch(e){}}
+  try{await navigator.clipboard.writeText(t);$('shareBtn').textContent='Copied!';$('shareTxt').hidden=true}
+  catch(err){$('shareTxt').value=t;$('shareTxt').hidden=false;$('shareTxt').select();$('shareBtn').textContent='Copy the text below'}
+}
+
+// ---------- stats screen ----------
+function openStats(){
+  const avg=S.games?Math.round(S.total/S.games):0,max=Math.max(1,...S.dist);
+  $('kpis').innerHTML=[['Played',S.games],['Average',avg],['Best score',S.best],['Day streak',liveStreak()],['Best streak',S.bestStreak],['Endless best',S.endlessBest]]
+    .map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
+  $('dist').innerHTML=S.dist.map((c,i)=>`<div class="d"><span>${i*1000}–${i===4?5000:i*1000+999}</span><span style="width:${Math.max(8,c/max*100)}%">${c}</span></div>`).join('');
+  $('ov').hidden=false;$('closeStats').focus();
+}
+const closeStats=()=>{$('ov').hidden=true;$('statsBtn').focus()};
+
+// ---------- events ----------
+for(const [k,el] of [[0,$('cA')],[1,$('cB')]])el.addEventListener('click',e=>{
+  if(e.target.closest('.pv'))return preview(k);
+  if(e.target.closest('iframe'))return;
+  choose(k);
+});
+$('slider').addEventListener('input',showVal);
+$('lockBtn').addEventListener('click',reveal);
+$('backBtn').addEventListener('click',()=>{pick=-1;draw(false);$('est').hidden=true});
+$('againBtn').addEventListener('click',()=>start(mode==='daily'?'practice':mode));
+$('shareBtn').addEventListener('click',share);
+$('statsBtn').addEventListener('click',openStats);
+$('closeStats').addEventListener('click',closeStats);
+$('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeStats()});
+$('packSel').addEventListener('change',e=>{SET.pack=e.target.value;save();start(mode)});
+$('diffSel').addEventListener('change',e=>{SET.diff=e.target.value;save();start(mode)});
+for(const b of document.querySelectorAll('.tabs button'))b.addEventListener('click',()=>{if(V.length)start(b.dataset.m)});
+document.addEventListener('keydown',e=>{
+  if(!$('ov').hidden){if(e.key==='Escape')closeStats();return}
+  if(/TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)&&e.key==='Enter')return;
+  if(/TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if(e.target.tagName==='INPUT'&&e.key!=='Enter')return;
+  if(!locked&&(e.key==='ArrowLeft'||e.key==='1'))choose(0);
+  else if(!locked&&(e.key==='ArrowRight'||e.key==='2'))choose(1);
+  else if(e.key==='Enter'&&!locked&&pick>=0&&mode!=='endless'){e.preventDefault();reveal()}
+});
+load();
+}
+</script>
+</body>
+</html>

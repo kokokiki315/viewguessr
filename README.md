@@ -1,0 +1,53 @@
+# ViewGuessr
+
+Two YouTube videos, one question: **which has more views?** Pick the bigger one, guess its view count, and score up to 5,000 points over 5 rounds.
+
+- **Daily challenge:** the same 5 matchups for every player each day, getting harder from round 1 to 5, with a Wordle-style shareable result and day streaks
+- **Practice:** unlimited games with a choice of pack and difficulty
+- **Endless:** higher/lower until your first wrong pick
+- **Packs:** Music, K-pop, Latin, Kids, Creators, Viral classics
+- **Real thumbnails, 12-second clip previews and live view counts**, refreshed daily from the YouTube Data API
+
+## How it works
+
+```
+data/sources.json  ──►  scripts/fetch-videos.mjs  ──►  data/videos.json  ──►  index.html
+ (video IDs + packs)     (GitHub Action, daily)          (counts, titles)       (the game)
+```
+
+The API key lives only in GitHub Secrets. A scheduled GitHub Action fetches the stats once a day and commits `data/videos.json`, so players never call the API: there's no exposed key and no quota problems however many people play. A full refresh uses about 20 of the 10,000 free daily quota units.
+
+The daily puzzle is seeded from the date: the video list is sorted by ID and shuffled with a seeded PRNG, so everyone sees the same matchups without needing a server. Estimate points use the distance on a log scale: `500 × e^(−3 × |log10(guess) − log10(actual)|)`.
+
+## Setup
+
+1. **Create the repo.** On GitHub, create a new public repository (for example `viewguessr`) and upload every file from this folder, keeping the folders as they are. Check that `.github/workflows/update-videos.yml` was uploaded, since some upload tools skip folders that start with a dot.
+2. **Turn on GitHub Pages.** Go to Settings → Pages → Source: *Deploy from a branch* → `main` / root. Your game will be at `https://<your-username>.github.io/viewguessr/` (it already works with the sample data).
+3. **Get a YouTube API key.** In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable **YouTube Data API v3**, then go to Credentials → Create credentials → API key. Restrict the key to the YouTube Data API v3.
+4. **Add the key to GitHub.** Go to Settings → Secrets and variables → Actions → New repository secret. Name it `YT_API_KEY` and paste the key.
+5. **Run the updater once.** Go to the Actions tab → *Update video data* → Run workflow. When it finishes, `data/videos.json` holds a few hundred videos with live counts. After that it runs automatically every day at 00:05 Singapore time.
+
+## Adding videos and packs
+
+Edit `data/sources.json`:
+
+- Add video IDs (the part after `watch?v=`) to a pack's `ids` list.
+- Add a channel's uploads with a `playlists` entry. The uploads playlist ID is the channel ID with `UC` changed to `UU` (channel `UCX6OQ3DkcsbYNE6H8uQQuVA` → uploads `UUX6OQ3DkcsbYNE6H8uQQuVA`).
+- Add a new pack by adding a new key with a `label`. A pack only appears in the game once it has 6 or more videos.
+- `minViews` drops anything smaller (default 1 million).
+
+Wrong or private IDs are skipped with a warning in the Action log, so nothing breaks.
+
+## Run locally
+
+The game loads a JSON file, so open it through a local server rather than by double-clicking:
+
+```
+npx serve .
+```
+
+To refresh the data on your own machine: `YT_API_KEY=your_key node scripts/fetch-videos.mjs`.
+
+## Tech
+
+Plain HTML, CSS and JavaScript with no build step and no dependencies. Node 20 runs the updater script. Stats and streaks are kept in the player's browser (localStorage).
