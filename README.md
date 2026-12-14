@@ -5,8 +5,11 @@ Two YouTube videos, one question: **which has more views?** Pick the bigger one,
 - **Daily challenge:** the same 5 matchups for every player each day, getting harder from round 1 to 5, with a Wordle-style shareable result and day streaks
 - **Practice:** unlimited games with a choice of pack and difficulty
 - **Endless:** higher/lower until your first wrong pick
+- **Versus:** send a challenge link with your score to beat, play a pass-the-device duel, or play live on two devices with a room code (peer-to-peer via [PeerJS](https://peerjs.com/), no server of our own)
 - **Packs:** Music, K-pop, Latin, Kids, Creators, Viral classics
-- **Real thumbnails, 12-second clip previews and live view counts**, refreshed daily from the YouTube Data API
+- **Real thumbnails, 12-second clip previews and live view counts**, refreshed daily from the YouTube Data API, with titles tidied up (no hashtags, emoji or "(Official Video)")
+- **Installable app:** add it to your home screen; it opens offline with the last downloaded videos
+- **Sound effects** made in the browser (no audio files), with a mute button
 
 ## How it works
 
@@ -38,6 +41,10 @@ Edit `data/sources.json`:
 
 Wrong or private IDs are skipped with a warning in the Action log, so nothing breaks.
 
+## Updating the game files
+
+The service worker (`sw.js`) caches the game so it opens offline. When you change `index.html` or other files, raise `VERSION` in `sw.js` (for example `vg-v1` to `vg-v2`) so returning players get the new version. Video data is always fetched fresh when online.
+
 ## Run locally
 
 The game loads a JSON file, so open it through a local server rather than by double-clicking:
@@ -51,3 +58,5 @@ To refresh the data on your own machine: `YT_API_KEY=your_key node scripts/fetch
 ## Tech
 
 Plain HTML, CSS and JavaScript with no build step and no dependencies. Node 20 runs the updater script. Stats and streaks are kept in the player's browser (localStorage).
+
+ViewGuessr is a fan-made game and is not affiliated with YouTube or Google.

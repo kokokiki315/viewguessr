@@ -7,6 +7,26 @@ const KEY = process.env.YT_API_KEY;
 if (!KEY) { console.error('Missing YT_API_KEY environment variable'); process.exit(1); }
 
 const API = 'https://www.googleapis.com/youtube/v3';
+
+// Tidy YouTube titles and channel names so they fit on the game cards
+const TAGS = /(official|video|audio|lyrics?|m\/v|\bmv\b|4k|\bhd\b|visuali[sz]er|remaster(ed)?|music|clip)/i;
+export function cleanTitle(t) {
+  let s = t.split(/\s*[|｜]\s*|\s\/\/\s/)[0];                 // keep the part before the first |
+  s = s.replace(/#[\p{L}\p{N}_]+/gu, '');                         // hashtags
+  s = s.replace(/[(\[【][^)\]】]*[)\]】]/g, m => TAGS.test(m) ? '' : m); // (Official Video), [MV] ...
+  s = s.replace(/\s*\b(official (music )?video|official audio|lyric video|m\/v|mv)\s*$/i, '');
+  s = s.replace(/\p{Extended_Pictographic}|\uFE0F/gu, '');         // emoji
+  s = s.replace(/\s{2,}/g, ' ').replace(/^[\s\-–:]+|[\s\-–:]+$/g, '').trim();
+  if (s.length < 2) s = t.trim();
+  return s.length > 70 ? s.slice(0, 67).trimEnd() + '…' : s;
+}
+export function cleanChannel(c) {
+  let s = c.replace(/\s*-\s*Topic$/i, '');
+  if (/VEVO$/.test(s)) s = s.replace(/VEVO$/, '').replace(/([a-z])([A-Z])/g, '$1 $2'); // LuisFonsiVEVO -> Luis Fonsi
+  s = s.split(/\s+[-–|]\s+/)[0].trim();                              // "Cocomelon - Nursery Rhymes" -> "Cocomelon"
+  return s || c;
+}
+
 const src = JSON.parse(await readFile('data/sources.json', 'utf8'));
 const minViews = src.minViews ?? 1_000_000;
 
@@ -53,8 +73,8 @@ for (let i = 0; i < ids.length; i += 50) {
     if (!Number.isFinite(views) || views < minViews) continue; // hidden counts or too small
     videos.push({
       id: it.id,
-      title: it.snippet.title,
-      channel: it.snippet.channelTitle,
+      title: cleanTitle(it.snippet.title),
+      channel: cleanChannel(it.snippet.channelTitle),
       views,
       year: Number(it.snippet.publishedAt?.slice(0, 4)) || 0,
       pack: packOf.get(it.id),
