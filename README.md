@@ -1,12 +1,16 @@
 # ViewGuessr
 
+[![ViewGuessr: which video has more views?](og.png)](https://kokokiki315.github.io/viewguessr/)
+
+**[Play it here: kokokiki315.github.io/viewguessr](https://kokokiki315.github.io/viewguessr/)**
+
 Two YouTube videos, one question: **which has more views?** Pick the bigger one, guess its view count, and score up to 5,000 points over 5 rounds.
 
 - **Daily challenge:** the same 5 matchups for every player each day, getting harder from round 1 to 5, with a Wordle-style shareable result and day streaks
 - **Practice:** unlimited games with a choice of pack and difficulty
 - **Endless:** higher/lower until your first wrong pick
 - **Versus:** send a challenge link with your score to beat, play a pass-the-device duel, or play live on two devices with a room code (peer-to-peer via [PeerJS](https://peerjs.com/), no server of our own)
-- **Packs:** Music, K-pop, Latin, Kids, Creators, Viral classics
+- **Packs:** Music, K-pop, Latin, Kids, Creators, Viral classics, Singapore & Malaysia
 - **Real thumbnails, 12-second clip previews and live view counts**, refreshed daily from the YouTube Data API, with titles tidied up (no hashtags, emoji or "(Official Video)")
 - **Installable app:** add it to your home screen; it opens offline with the last downloaded videos
 - **Sound effects** made in the browser (no audio files), with a mute button
@@ -15,12 +19,13 @@ Two YouTube videos, one question: **which has more views?** Pick the bigger one,
 
 ```
 data/sources.json  ──►  scripts/fetch-videos.mjs  ──►  data/videos.json  ──►  index.html
- (video IDs + packs)     (GitHub Action, daily)          (counts, titles)       (the game)
+ (video IDs + packs)     (GitHub Action, daily)          data/daily.json        (the game)
+                                                         (counts, puzzles)
 ```
 
 The API key lives only in GitHub Secrets. A scheduled GitHub Action fetches the stats once a day and commits `data/videos.json`, so players never call the API: there's no exposed key and no quota problems however many people play. A full refresh uses about 20 of the 10,000 free daily quota units.
 
-The daily puzzle is seeded from the date: the video list is sorted by ID and shuffled with a seeded PRNG, so everyone sees the same matchups without needing a server. Estimate points use the distance on a log scale: `500 × e^(−3 × |log10(guess) − log10(actual)|)`.
+Daily puzzles are chosen a week ahead by the updater and stored in `data/daily.json`; a day is never changed once written, so every player gets the same five matchups all day even when view counts refresh mid-day. Rounds get harder from a 4× gap to within 60%. If the file is missing, the game falls back to a date-seeded shuffle. Estimate points use the distance on a log scale: `500 × e^(−3 × |log10(guess) − log10(actual)|)`.
 
 ## Setup
 
@@ -35,7 +40,7 @@ The daily puzzle is seeded from the date: the video list is sorted by ID and shu
 Edit `data/sources.json`:
 
 - Add video IDs (the part after `watch?v=`) to a pack's `ids` list.
-- Add a channel's uploads with a `playlists` entry. The uploads playlist ID is the channel ID with `UC` changed to `UU` (channel `UCX6OQ3DkcsbYNE6H8uQQuVA` → uploads `UUX6OQ3DkcsbYNE6H8uQQuVA`).
+- Add a channel's latest uploads with a `playlists` entry, either by handle (`{"handle": "@MrBeast", "max": 50}`) or by playlist ID. The uploads playlist ID is the channel ID with `UC` changed to `UU` (channel `UCX6OQ3DkcsbYNE6H8uQQuVA` → uploads `UUX6OQ3DkcsbYNE6H8uQQuVA`).
 - Add a new pack by adding a new key with a `label`. A pack only appears in the game once it has 6 or more videos.
 - `minViews` drops anything smaller (default 1 million).
 

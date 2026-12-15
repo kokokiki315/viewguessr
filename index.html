@@ -317,7 +317,7 @@ const save=()=>{try{localStorage.setItem('vg2',JSON.stringify(S));localStorage.s
 const liveStreak=()=>S.lastDay===today||S.lastDay===yesterday?S.streak:0;
 
 // ---------- data ----------
-let V=[],META={},PACKS={};
+let V=[],META={},PACKS={},DAYS={},fixed=null;
 let mode='daily',rng=Math.random,pool=[],used=new Set(),round=0,total=0,pick=-1,pair=[],log=[],locked=false,timer=null,marks=null;
 
 async function load(){
@@ -325,6 +325,7 @@ async function load(){
     const r=await fetch('data/videos.json',{cache:'no-cache'});
     if(!r.ok)throw new Error(r.status);
     META=await r.json();
+    try{const d=await fetch('data/daily.json',{cache:'no-cache'});if(d.ok)DAYS=(await d.json()).days||{}}catch(e){}
     V=META.videos.filter(v=>v.views>0);
     if(V.length<10)throw new Error('too few videos');
   }catch(e){
@@ -368,14 +369,19 @@ function start(m){
   const src=mode==='daily'||SET.pack==='all'?V:V.filter(v=>v.pack===SET.pack);
   // daily: sort by id first so every player shuffles the same list
   pool=mode==='daily'?[...src].sort((a,b)=>a.id<b.id?-1:1):[...src];
-  used=new Set();round=0;total=0;log=[];
+  used=new Set();round=0;total=0;log=[];fixed=null;
+  if(mode==='daily'&&Array.isArray(DAYS[today])){
+    const byId=new Map(V.map(v=>[v.id,v]));
+    const f=DAYS[today].map(p=>Array.isArray(p)?p.map(id=>byId.get(id)):[]);
+    if(f.length===ROUNDS&&f.every(p=>p.length===2&&p[0]&&p[1]&&p[0].views!==p[1].views))fixed=f;
+  }
   $('arena').hidden=false;
   next();
 }
 const ratio=(a,b)=>Math.max(a.views,b.views)/Math.min(a.views,b.views);
 function fits(a,b,diff){
   if(a.views===b.views)return false;const q=ratio(a,b);
-  return diff==='easy'?q>=4:diff==='hard'?q<=1.6:q>=1.03;
+  return diff==='easy'?q>=4:diff==='hard'?q>=1.03&&q<=1.6:q>=1.03&&q<=8;
 }
 function pickPair(diff){
   let left=pool.filter(v=>!used.has(v));
@@ -393,7 +399,7 @@ function hud(){
 function next(){
   if(mode!=='endless'&&round>=ROUNDS)return finish();
   const diff=mode==='daily'?DAILY_DIFF[round]:SET.diff;
-  pair=pickPair(diff);used.add(pair[0]);used.add(pair[1]);
+  pair=fixed?fixed[round]:pickPair(diff);used.add(pair[0]);used.add(pair[1]);
   round++;pick=-1;locked=false;marks=null;$('nextBtn').disabled=false;hud();
   $('qTitle').textContent='Which video has more views?';
   $('qSub').textContent=mode==='endless'?'Keep picking the bigger video. One wrong pick ends the run.':

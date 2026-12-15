@@ -47,15 +47,21 @@ for (const [pack, def] of Object.entries(src.packs)) {
   for (const pl of def.playlists || []) {
     let pageToken = '', got = 0;
     try {
+      // a channel can be given by its @handle; look up its uploads playlist (1 quota unit)
+      if (!pl.id && pl.handle) {
+        const ch = await api('channels', { part: 'contentDetails', forHandle: pl.handle });
+        pl.id = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+        if (!pl.id) throw new Error('channel not found');
+      }
       while (got < (pl.max ?? 50)) {
         const r = await api('playlistItems', { part: 'contentDetails', playlistId: pl.id, maxResults: 50, ...(pageToken && { pageToken }) });
         for (const it of r.items) { if (got++ < (pl.max ?? 50)) add(it.contentDetails.videoId, pack); }
         if (!r.nextPageToken) break;
         pageToken = r.nextPageToken;
       }
-      console.log(`playlist ${pl.note || pl.id}: ${got} videos`);
+      console.log(`playlist ${pl.note || pl.handle || pl.id}: ${got} videos`);
     } catch (e) {
-      console.warn(`skipped playlist ${pl.note || pl.id}: ${e.message}`);
+      console.warn(`skipped playlist ${pl.note || pl.handle || pl.id}: ${e.message}`);
     }
   }
 }
@@ -88,3 +94,43 @@ const packs = Object.fromEntries(Object.entries(src.packs).map(([k, d]) => [k, d
 const out = { updated: new Date().toISOString(), count: videos.length, packs, videos };
 await writeFile('data/videos.json', JSON.stringify(out, null, 0).replace(/\},\{/g, '},\n{') + '\n');
 console.log(`wrote ${videos.length} videos to data/videos.json`);
+
+// 3. Daily puzzles, chosen in advance and never changed afterwards,
+//    so every player gets the same five matchups all day even if the data updates mid-day.
+const DAILY_DIFF = ['easy', 'normal', 'normal', 'hard', 'hard'];
+let days = {};
+try { days = JSON.parse(await readFile('data/daily.json', 'utf8')).days || {}; } catch { /* first run */ }
+const byId = new Map(videos.map(v => [v.id, v]));
+const dayKey = offset => { const d = new Date(); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
+const keep = new Set(Array.from({ length: 38 }, (_, i) => dayKey(i - 30)));   // last 30 days + next 7
+for (const k of Object.keys(days)) if (!keep.has(k)) delete days[k];
+
+const ratio = (a, b) => Math.max(a.views, b.views) / Math.min(a.views, b.views);
+const fits = (a, b, diff) => {
+  if (a.views === b.views) return false;
+  const q = ratio(a, b);
+  return diff === 'easy' ? q >= 4 : diff === 'hard' ? q >= 1.05 && q <= 1.6 : q >= 1.05 && q <= 8;
+};
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+let made = 0;
+for (let off = -1; off <= 7; off++) {          // -1 covers players whose local date is behind UTC
+  const key = dayKey(off);
+  if (days[key] && days[key].flat().every(id => byId.has(id))) continue;   // never change an existing day
+  const recent = new Set(Object.values(days).flat(2));
+  let pool = videos.filter(v => !recent.has(v.id));
+  if (pool.length < 40) pool = [...videos];
+  const used = new Set(), pairs = [];
+  for (const diff of DAILY_DIFF) {
+    const left = shuffle(pool.filter(v => !used.has(v.id)));
+    let pick = null;
+    outer: for (const a of left.slice(0, 60)) for (const b of left) if (a !== b && fits(a, b, diff)) { pick = [a, b]; break outer; }
+    pick ||= [left[0], left[1]];
+    used.add(pick[0].id); used.add(pick[1].id);
+    pairs.push(Math.random() < 0.5 ? [pick[0].id, pick[1].id] : [pick[1].id, pick[0].id]);
+  }
+  days[key] = pairs; made++;
+}
+const sorted = Object.fromEntries(Object.keys(days).sort().map(k => [k, days[k]]));
+await writeFile('data/daily.json', JSON.stringify({ updated: new Date().toISOString(), days: sorted }, null, 1) + '\n');
+console.log(`daily puzzles: ${made} new, ${Object.keys(sorted).length} stored`);
