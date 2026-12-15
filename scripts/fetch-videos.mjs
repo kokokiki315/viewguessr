@@ -40,6 +40,7 @@ async function api(path, params) {
 
 // 1. Collect video IDs (first pack listed wins if an ID appears twice)
 const packOf = new Map();
+const packMin = Object.fromEntries(Object.entries(src.packs).map(([k, d]) => [k, d.minViews ?? minViews]));
 const add = (id, pack) => { if (id && !packOf.has(id)) packOf.set(id, pack); };
 
 for (const [pack, def] of Object.entries(src.packs)) {
@@ -47,11 +48,22 @@ for (const [pack, def] of Object.entries(src.packs)) {
   for (const pl of def.playlists || []) {
     let pageToken = '', got = 0;
     try {
-      // a channel can be given by its @handle; look up its uploads playlist (1 quota unit)
-      if (!pl.id && pl.handle) {
-        const ch = await api('channels', { part: 'contentDetails', forHandle: pl.handle });
-        pl.id = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
-        if (!pl.id) throw new Error('channel not found');
+      // a channel can be given by @handle or by name; "top" takes its most-viewed videos
+      if (!pl.id && (pl.handle || pl.channel)) {
+        let ch = pl.handle ? (await api('channels', { part: 'id,contentDetails', forHandle: pl.handle })).items?.[0] : null;
+        if (!ch && pl.channel) {   // search by name (uses the separate 100-a-day search allowance)
+          const s = await api('search', { part: 'snippet', type: 'channel', q: pl.channel, maxResults: 1 });
+          const cid = s.items?.[0]?.id?.channelId;
+          if (cid) ch = (await api('channels', { part: 'id,contentDetails', id: cid })).items?.[0];
+        }
+        if (!ch) throw new Error('channel not found');
+        if (pl.top) {
+          const r = await api('search', { part: 'id', channelId: ch.id, order: 'viewCount', type: 'video', maxResults: Math.min(50, pl.top) });
+          for (const it of r.items) if (it.id?.videoId) { add(it.id.videoId, pack); got++; }
+          console.log(`top videos ${pl.note || pl.channel || pl.handle}: ${got} videos`);
+          continue;
+        }
+        pl.id = ch.contentDetails?.relatedPlaylists?.uploads;
       }
       while (got < (pl.max ?? 50)) {
         const r = await api('playlistItems', { part: 'contentDetails', playlistId: pl.id, maxResults: 50, ...(pageToken && { pageToken }) });
@@ -76,7 +88,7 @@ for (let i = 0; i < ids.length; i += 50) {
   for (const it of r.items) {
     found.add(it.id);
     const views = Number(it.statistics?.viewCount);
-    if (!Number.isFinite(views) || views < minViews) continue; // hidden counts or too small
+    if (!Number.isFinite(views) || views < packMin[packOf.get(it.id)]) continue; // hidden counts or too small
     videos.push({
       id: it.id,
       title: cleanTitle(it.snippet.title),
@@ -118,8 +130,9 @@ for (let off = -1; off <= 7; off++) {          // -1 covers players whose local 
   const key = dayKey(off);
   if (days[key] && days[key].flat().every(id => byId.has(id))) continue;   // never change an existing day
   const recent = new Set(Object.values(days).flat(2));
-  let pool = videos.filter(v => !recent.has(v.id));
-  if (pool.length < 40) pool = [...videos];
+  const big = videos.filter(v => v.views >= minViews);   // daily uses well-known videos only
+  let pool = big.filter(v => !recent.has(v.id));
+  if (pool.length < 40) pool = [...big];
   const used = new Set(), pairs = [];
   for (const diff of DAILY_DIFF) {
     const left = shuffle(pool.filter(v => !used.has(v.id)));

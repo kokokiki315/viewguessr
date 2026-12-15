@@ -163,47 +163,48 @@
     },
     "sea": {
       "label": "Singapore & Malaysia",
+      "minViews": 100000,
       "ids": [],
       "playlists": [
         {
           "handle": "@JianHaoTan",
-          "max": 50,
-          "note": "JianHao Tan"
+          "channel": "JianHao Tan",
+          "top": 30
         },
         {
           "handle": "@NOCSG",
-          "max": 50,
-          "note": "Night Owl Cinematics"
+          "channel": "Night Owl Cinematics",
+          "top": 30
         },
         {
           "handle": "@wahbanana",
-          "max": 50,
-          "note": "Wah!Banana"
+          "channel": "Wah!Banana",
+          "top": 30
         },
         {
           "handle": "@TheSmartLocal",
-          "max": 50,
-          "note": "TheSmartLocal"
+          "channel": "TheSmartLocal",
+          "top": 30
         },
         {
           "handle": "@namewee",
-          "max": 50,
-          "note": "Namewee"
+          "channel": "Namewee",
+          "top": 30
         },
         {
           "handle": "@UpinIpin",
-          "max": 50,
-          "note": "Upin & Ipin"
+          "channel": "Upin & Ipin",
+          "top": 30
         },
         {
           "handle": "@DidiandFriends",
-          "max": 50,
-          "note": "Didi & Friends"
+          "channel": "Didi & Friends",
+          "top": 30
         },
         {
           "handle": "@JinnyboyTV",
-          "max": 50,
-          "note": "JinnyboyTV"
+          "channel": "JinnyboyTV",
+          "top": 30
         }
       ]
     }
