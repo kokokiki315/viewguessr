@@ -183,6 +183,24 @@ textarea{width:100%;font:16px/1.4 "Rethink Sans",sans-serif;margin-top:10px;padd
 .cover h3{font-size:clamp(36px,8vw,72px);margin:0 0 10px}
 .cover p{color:var(--mute);margin:0 0 22px;font-size:18px}
 .cover .btn{background:var(--lemon);color:var(--ink)}
+
+/* creator mode */
+.crl{max-width:720px}
+.crForm{display:grid;gap:6px}
+.crForm label{color:var(--mute)}
+.crForm .join input{text-transform:none;letter-spacing:0}
+.crMsg{min-height:1.5em;margin:10px 0;color:var(--lemon);font-weight:600}
+.crCard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:var(--a);color:var(--ink);border-radius:24px;padding:20px}
+.crCard img{width:72px;height:72px;border-radius:50%;border:4px solid var(--ink);background:var(--ink)}
+.crCard h3{font-size:clamp(24px,4vw,34px);margin:0;overflow-wrap:anywhere}
+.crCard p{margin:4px 0 0}
+.crCard .row{grid-column:1/-1;margin-top:4px}
+.crCard .btn{background:var(--ink)}.crCard .btn.alt{background:none}
+.crH{font-size:22px;margin:28px 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 18px 6px 6px;border:0;border-radius:99px;background:var(--paper);color:var(--ink);font-weight:800;font-size:16px}
+.chip img{width:40px;height:40px;border-radius:50%;background:var(--deep)}
+.chip:not(:has(img)){padding-left:18px}
 </style>
 </head>
 <body>
@@ -200,6 +218,7 @@ textarea{width:100%;font:16px/1.4 "Rethink Sans",sans-serif;margin-top:10px;padd
   <button role="tab" data-m="daily">Daily <small id="dailyNo"></small></button>
   <button role="tab" data-m="practice">Practice</button>
   <button role="tab" data-m="endless">Endless</button>
+  <button role="tab" data-m="creator">Creators</button>
   <button role="tab" data-m="versus">Versus</button>
 </nav>
 <div class="opts" id="opts">
@@ -216,6 +235,20 @@ textarea{width:100%;font:16px/1.4 "Rethink Sans",sans-serif;margin-top:10px;padd
     <h1 id="qTitle">Loading videos…</h1>
     <p id="qSub"></p>
   </div>
+  <section class="lobby crl" id="crLobby" hidden>
+    <form class="crForm" id="crForm">
+      <label for="crIn">YouTube channel</label>
+      <div class="join"><input id="crIn" placeholder="@MrBeast or a channel link" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="crGo">Load channel</button></div>
+    </form>
+    <p class="crMsg" id="crMsg" aria-live="polite"></p>
+    <div class="crCard" id="crCard" hidden>
+      <img id="crAv" alt="" hidden>
+      <div class="crInfo"><h3 id="crName"></h3><p id="crMeta"></p></div>
+      <div class="row"><button class="btn" id="crPlay">Play 5 rounds</button><button class="btn alt" id="crShare">Copy link for fans</button></div>
+    </div>
+    <h3 class="crH" id="crPopH">Popular picks</h3>
+    <div class="chips" id="crChips"></div>
+  </section>
   <section class="lobby" id="lobby" hidden>
     <div class="nameRow"><label>Your name <input id="nameIn" maxlength="16" autocomplete="nickname" placeholder="Player"></label></div>
     <div class="tile accept" id="acceptTile" hidden>
@@ -290,6 +323,7 @@ textarea{width:100%;font:16px/1.4 "Rethink Sans",sans-serif;margin-top:10px;padd
   <div><h3 id="covTitle"></h3><p id="covText"></p><button class="btn" id="covBtn">Continue</button></div>
 </div>
 
+<script src="config.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -297,7 +331,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const fmt=n=>n>=1e9?(n/1e9).toFixed(n>=1e10?1:2).replace(/\.?0+$/,'')+'B':n>=1e6?(n/1e6).toFixed(n>=1e8?0:1).replace(/\.0$/,'')+'M':Math.round(n/1e3)+'K';
 const fmtLog=l=>fmt(10**l);
 const ROUNDS=5,DAILY_DIFF=['easy','normal','normal','hard','hard'],MIN_PACK=6;
-const SMIN=6,SMAX=10.4;
+let SMIN=6,SMAX=10.4;
+function setRange(vids){
+  if(vids&&vids.length){const l=vids.map(v=>Math.log10(v.views));SMIN=Math.max(3,Math.floor(Math.min(...l)));SMAX=+Math.max(SMIN+2,Math.ceil(Math.max(...l)*10)/10+.2).toFixed(1)}else{SMIN=6;SMAX=10.4}
+  $('slider').min=SMIN;$('slider').max=SMAX;
+  const ex=[];for(let x=Math.ceil(SMIN);x<=Math.floor(SMAX);x++)ex.push(x);
+  $('ticks').innerHTML=ex.map(x=>`<span style="left:${(x-SMIN)/(SMAX-SMIN)*100}%">${fmt(10**x)}</span>`).join('');
+}
 
 // ---------- dates & seeded random ----------
 const dayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -338,11 +378,12 @@ async function load(){
   $('packSel').innerHTML=`<option value="all">All videos (${V.length})</option>`+Object.entries(PACKS).map(([k,l])=>`<option value="${esc(k)}">${esc(l)} (${counts[k]})</option>`).join('');
   if(SET.pack!=='all'&&!PACKS[SET.pack])SET.pack='all';
   $('packSel').value=SET.pack;$('diffSel').value=SET.diff;
-  $('ticks').innerHTML=[6,7,8,9,10].map(x=>`<span style="left:${(x-SMIN)/(SMAX-SMIN)*100}%">${fmt(10**x)}</span>`).join('');
+  setRange(null);await loadCreatorIndex();
   const d=new Date(META.updated);
   $('dataNote').textContent=(META.sample?'Sample data from public lists. ':'')+`View counts updated ${isNaN(d)?'recently':d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}. Thumbnails and clips from YouTube. ViewGuessr is a fan-made game, not affiliated with YouTube or Google.`;
   $('nameIn').value=SET.name||'';
   const q=new URLSearchParams(location.search);
+  if(q.has('creator')){history.replaceState(null,'',location.pathname);openCreators();$('crIn').value=q.get('creator').slice(0,100);lookupCreator();return}
   if(q.has('c')||q.has('room')){
     history.replaceState(null,'',location.pathname);
     openLobby();
@@ -358,12 +399,12 @@ function setTabs(){
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.m===mode);
   $('dailyNo').textContent=`#${puzzleNo}${S.daily[today]?' ✓':''}`;
   $('hStreak').textContent=liveStreak();
-  $('opts').hidden=mode==='daily'||mode==='versus';
+  $('opts').hidden=mode==='daily'||mode==='versus'||mode==='creator';
 }
 function start(m){
   netClose();VS=null;marks=null;
   mode=m;clearInterval(timer);setTabs();
-  $('end').hidden=true;$('shareTxt').hidden=true;$('est').hidden=true;$('lobby').hidden=true;$('cover').hidden=true;$('lobbyBtn').hidden=true;
+  $('end').hidden=true;$('shareTxt').hidden=true;$('est').hidden=true;$('lobby').hidden=true;$('crLobby').hidden=true;$('cover').hidden=true;$('lobbyBtn').hidden=true;setRange(null);
   if(mode==='daily'&&S.daily[today]){log=S.daily[today].log;total=S.daily[today].score;round=ROUNDS;return showEnd()}
   rng=mode==='daily'?rngFrom('vg'+today):Math.random;
   const src=mode==='daily'||SET.pack==='all'?V:V.filter(v=>v.pack===SET.pack);
@@ -398,16 +439,17 @@ function hud(){
 }
 function next(){
   if(mode!=='endless'&&round>=ROUNDS)return finish();
-  const diff=mode==='daily'?DAILY_DIFF[round]:SET.diff;
+  const diff=mode==='daily'||mode==='creator'?DAILY_DIFF[round]:SET.diff;
   pair=fixed?fixed[round]:pickPair(diff);used.add(pair[0]);used.add(pair[1]);
   round++;pick=-1;locked=false;marks=null;$('nextBtn').disabled=false;hud();
   $('qTitle').textContent='Which video has more views?';
   $('qSub').textContent=mode==='endless'?'Keep picking the bigger video. One wrong pick ends the run.':
+    mode==='creator'?`${CR.title} challenge, round ${round}. Guess which of their videos got more views.`:
     mode==='daily'?`Daily challenge #${puzzleNo}, round ${round}: ${diff==='easy'?'warm-up':diff==='hard'?'close call':'normal'}. Same matchups for everyone today.`:
     'Pick the one you think wins, then guess its view count for bonus points.';
   $('est').hidden=true;$('result').hidden=true;$('estBox').hidden=false;
   $('lockBtn').hidden=false;$('backBtn').hidden=false;$('slider').disabled=false;
-  $('slider').value=8.5;showVal();
+  $('slider').value=((SMIN+SMAX)/2).toFixed(2);showVal();
   draw(false);
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -482,6 +524,7 @@ function countUp(){
 // ---------- end of game ----------
 function finish(){
   if(mode==='endless'){S.endlessBest=Math.max(S.endlessBest,total)}
+  else if(mode==='creator'){S.cbest=S.cbest||{};S.cbest[CR.id]=Math.max(S.cbest[CR.id]||0,total)}
   else{
     if(mode==='daily'){
       if(S.daily[today])return showEnd();
@@ -496,6 +539,7 @@ function finish(){
 const sq=r=>!r.ok?'🟥':r.est>=250?'🟩':'🟨';
 const link=()=>location.href.split(/[?#]/)[0];
 function shareText(){
+  if(mode==='creator')return `I scored ${total}/5000 on the ${CR.title} challenge on ViewGuessr\n${log.map(sq).join('')}\nHow well do you know their videos? ${crLink()}`;
   if(mode==='endless')return `ViewGuessr Endless: ${total} in a row\n${'🟩'.repeat(Math.min(total,12))}🟥\n${link()}`;
   const g=log.map(sq).join('');
   return mode==='daily'?`ViewGuessr #${puzzleNo} ${total}/5000\n${g}${liveStreak()>1?`\n🔥 ${liveStreak()}-day streak`:''}\n${link()}`:`ViewGuessr practice ${total}/5000\n${g}\n${link()}`;
@@ -503,7 +547,7 @@ function shareText(){
 function showEnd(){
   $('arena').hidden=true;$('est').hidden=true;$('end').hidden=false;
   const e=mode==='endless';
-  $('qTitle').textContent=e?'Run over':mode==='daily'?`Daily #${puzzleNo} done`:'Game over';
+  $('qTitle').textContent=e?'Run over':mode==='daily'?`Daily #${puzzleNo} done`:mode==='creator'?`${CR.title} challenge`:'Game over';
   $('qSub').textContent=e?`Best run: ${S.endlessBest}`:`${log.filter(r=>r.ok).length} of ${ROUNDS} picks right`;
   $('endScore').innerHTML=e?`${total} <small>in a row</small>`:`${total} <small>/ 5000</small>`;
   $('endGrid').textContent=e?'':log.map(sq).join('');
@@ -511,7 +555,8 @@ function showEnd(){
   $('endMsg').textContent=e?(total>=10?'Unreal. You might be the algorithm.':total>=5?'Strong run.':'The algorithm strikes again. Run it back.'):
     total>=4000?'YouTube-brain level. You clearly spend too much time here.':total>=2500?'Solid instincts.':'The algorithm is unpredictable. Run it back.';
   $('endRows').innerHTML=e?'':log.map((r,i)=>`<div class="r"><span>Round ${i+1} ${sq(r)}</span><span class="tr"><i style="width:${r.pts/10}%"></i></span><b>${r.pts}</b></div>`).join('');
-  $('againBtn').hidden=false;$('lobbyBtn').hidden=true;
+  $('againBtn').hidden=false;$('lobbyBtn').hidden=mode!=='creator';$('lobbyBtn').textContent=mode==='creator'?'Pick another channel':'Versus menu';
+  if(mode==='creator')$('qSub').textContent+=` · your best: ${S.cbest?.[CR.id]??total}`;
   $('againBtn').textContent=mode==='daily'?'Play practice':'Play again';
   $('shareBtn').textContent='Share result';
   $('cdBox').hidden=mode!=='daily';
@@ -558,7 +603,7 @@ function scoreOf(pr,pk,guess){
 }
 function openLobby(){
   netClose();VS=null;marks=null;mode='versus';clearInterval(timer);setTabs();
-  for(const id of ['arena','est','end','cover','acceptTile','lobbyBtn'])$(id).hidden=true;
+  for(const id of ['arena','est','end','cover','acceptTile','lobbyBtn','crLobby'])$(id).hidden=true;setRange(null);
   $('roomBox').hidden=true;$('lobby').hidden=false;
   $('qTitle').textContent='Versus';
   $('qSub').textContent='Play a friend: by link, on one device, or live online.';
@@ -583,7 +628,7 @@ function vsStart(kind,players,pairs,me){
   mode='versus';setTabs();
   VS={kind,pairs,me,round:0,ans:[],turn:0,rev:false,readyMe:false,readyOpp:false,
       players:players.map(p=>({name:p.name,rec:p.rec||null,total:0,log:[]}))};
-  for(const id of ['lobby','end','cover'])$(id).hidden=true;
+  for(const id of ['lobby','end','cover','crLobby'])$(id).hidden=true;
   $('arena').hidden=false;
   vsRound();
 }
@@ -608,7 +653,7 @@ function vsTurn(){
     'Creating a challenge. Your friend will get these same matchups.';
   $('est').hidden=true;$('result').hidden=true;$('estBox').hidden=false;
   $('lockBtn').hidden=false;$('backBtn').hidden=false;$('slider').disabled=false;
-  $('slider').value=8.5;showVal();
+  $('slider').value=((SMIN+SMAX)/2).toFixed(2);showVal();
   draw(false);
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -718,6 +763,10 @@ function vsAgain(){
   }
   if(k==='local')return vsStart('local',P.map(p=>({name:p.name})),makeMatch(),0);
   if(k==='online'&&NET.host)hostMatch();
+}
+async function copyTo(t,btn){
+  try{await navigator.clipboard.writeText(t);btn.textContent='Copied!'}
+  catch(e){$('crMsg').textContent=t}
 }
 async function copyText(t,btn){
   try{await navigator.clipboard.writeText(t);btn.textContent='Copied!'}
@@ -834,6 +883,115 @@ const SFX={
 };
 function soundUI(){const on=SET.sound!==false;$('soundBtn').textContent=on?'Sound':'Muted';$('soundBtn').setAttribute('aria-pressed',on)}
 
+// ---------- creator mode ----------
+let CR=null,CRIDX=[];
+const KEY=String(window.VG_KEY||'').trim();
+const crSlug=s=>String(s).replace(/^@/,'').toLowerCase();
+const crLink=()=>`${base()}?creator=${encodeURIComponent(CR.handle||CR.id)}`;
+function parseChannel(s){
+  s=String(s||'').trim();
+  let m=s.match(/youtube\.com\/(@[\w.\-]{3,40})/i)||s.match(/^@?([\w.\-]{3,40})$/);
+  if(m)return {handle:'@'+m[1].replace(/^@/,'')};
+  m=s.match(/(UC[\w-]{22})/);
+  return m?{id:m[1]}:null;
+}
+function cleanT(t){
+  let s=String(t).split(/\s*[|｜]\s*/)[0].replace(/#[\p{L}\p{N}_]+/gu,'').replace(/[(\[【][^)\]】]*(official|video|audio|lyric|m\/v|\bmv\b|4k)[^)\]】]*[)\]】]/gi,'')
+    .replace(/\p{Extended_Pictographic}|️/gu,'').replace(/\s{2,}/g,' ').trim();
+  if(s.length<2)s=String(t).trim();
+  return s.length>70?s.slice(0,67).trimEnd()+'…':s;
+}
+async function loadCreatorIndex(){
+  try{const r=await fetch('data/creators/index.json',{cache:'no-cache'});if(r.ok)CRIDX=(await r.json()).creators||[]}catch(e){}
+  $('crChips').innerHTML=CRIDX.map(c=>`<button class="chip" data-h="${esc(c.handle)}">${c.avatar?`<img src="${esc(c.avatar)}" alt="" onerror="this.remove()">`:''}${esc(c.title)}</button>`).join('');
+  $('crPopH').hidden=!CRIDX.length;
+}
+function openCreators(){
+  netClose();VS=null;marks=null;mode='creator';clearInterval(timer);setTabs();
+  for(const id of ['arena','est','end','cover','lobby','lobbyBtn'])$(id).hidden=true;
+  $('crLobby').hidden=false;setRange(null);
+  $('qTitle').textContent='Play any YouTube channel';
+  $('qSub').textContent='Five rounds of one creator’s videos. Send the link to their fans and compare scores.';
+  $('hRound').textContent='–';$('hScore').textContent='–';
+  if(CR)showCreator(CR);
+}
+async function yt(path,params){
+  const r=await fetch(`https://www.googleapis.com/youtube/v3/${path}?`+new URLSearchParams({...params,key:KEY}));
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){
+    const reason=j.error?.errors?.[0]?.reason||'',msg=j.error?.message||'';
+    throw new Error(/quota/i.test(reason)?'quota':/referer|blocked|forbidden/i.test(reason+msg)?'blocked':'api');
+  }
+  return j;
+}
+async function fetchCreator(q){
+  if(q.handle){ // ready-made page from the nightly updater: no quota used
+    const hit=CRIDX.find(c=>crSlug(c.handle)===crSlug(q.handle)||c.key===crSlug(q.handle));
+    if(hit){try{const r=await fetch(`data/creators/${encodeURIComponent(hit.key)}.json`,{cache:'no-cache'});if(r.ok)return await r.json()}catch(e){}}
+  }
+  const ck='vg-c:'+(q.handle?crSlug(q.handle):q.id);
+  try{const c=JSON.parse(localStorage.getItem(ck)||'null');if(c&&Date.now()-c.t<864e5)return c.d}catch(e){}
+  if(!KEY)throw new Error('nokey');
+  const ch=(await yt('channels',{part:'snippet,contentDetails,statistics',...(q.handle?{forHandle:q.handle}:{id:q.id})})).items?.[0];
+  if(!ch)throw new Error('notfound');
+  const up=ch.contentDetails?.relatedPlaylists?.uploads,ids=[];let tok='';
+  for(let i=0;i<4&&up;i++){
+    const r=await yt('playlistItems',{part:'contentDetails',playlistId:up,maxResults:50,...(tok&&{pageToken:tok})});
+    ids.push(...r.items.map(x=>x.contentDetails.videoId));
+    if(!(tok=r.nextPageToken))break;
+  }
+  const videos=[];
+  for(let i=0;i<ids.length;i+=50){
+    const r=await yt('videos',{part:'snippet,statistics',id:ids.slice(i,i+50).join(',')});
+    for(const it of r.items){const v=+it.statistics?.viewCount;if(v>=1000)videos.push({id:it.id,title:cleanT(it.snippet.title),channel:ch.snippet.title,views:v,year:+String(it.snippet.publishedAt).slice(0,4)||0})}
+  }
+  const d={handle:ch.snippet.customUrl||q.handle||'',id:ch.id,title:ch.snippet.title,avatar:ch.snippet.thumbnails?.default?.url||'',
+    subs:ch.statistics?.hiddenSubscriberCount?0:+ch.statistics?.subscriberCount||0,videos};
+  try{localStorage.setItem(ck,JSON.stringify({t:Date.now(),d}))}catch(e){}
+  return d;
+}
+const CRERR={
+  nokey:'Live lookup isn’t switched on yet, so only the popular picks below work for now.',
+  notfound:'No channel found. Copy the @handle from the channel’s page and try again.',
+  quota:'Too many channel lookups today. The limit resets in a few hours; the popular picks below still work.',
+  blocked:'YouTube rejected this site’s key. The site owner needs to check the key’s website setting.',
+  api:'Couldn’t reach YouTube. Check your connection and try again.'
+};
+async function lookupCreator(){
+  const q=parseChannel($('crIn').value);
+  if(!q){$('crMsg').textContent='Type a channel @handle, or paste a link to the channel.';return}
+  $('crMsg').textContent='Loading channel…';$('crCard').hidden=true;$('crGo').disabled=true;
+  try{
+    const d=await fetchCreator(q);
+    const ok=v=>v&&typeof v.id==='string'&&typeof v.title==='string'&&Number.isFinite(v.views);
+    d.videos=(Array.isArray(d.videos)?d.videos:[]).filter(ok).map(v=>({id:v.id,title:String(v.title),channel:String(v.channel||d.title),views:+v.views,year:+v.year||0}));
+    CR=d;$('crMsg').textContent='';showCreator(d);
+  }catch(e){$('crMsg').textContent=CRERR[e.message]||CRERR.api}
+  finally{$('crGo').disabled=false}
+}
+function showCreator(d){
+  $('crCard').hidden=false;
+  $('crAv').hidden=!d.avatar;if(d.avatar)$('crAv').src=d.avatar;
+  $('crName').textContent=d.title;
+  const n=d.videos.length,enough=n>=10;
+  $('crMeta').textContent=(d.subs?`${fmt(d.subs).replace(/(\d)([KMB])$/,'$1$2')} subscribers · `:'')+`${n} videos to play with`+(S.cbest?.[d.id]!=null?` · your best: ${S.cbest[d.id]}`:'');
+  $('crPlay').hidden=!enough;$('crShare').hidden=!enough;$('crShare').textContent='Copy link for fans';
+  if(!enough)$('crMsg').textContent='This channel needs at least 10 videos with public view counts to play.';
+}
+function startCreator(){
+  if(!CR)return openCreators();
+  mode='creator';clearInterval(timer);setTabs();
+  for(const id of ['crLobby','end','lobby','cover','est'])$(id).hidden=true;
+  const first=!CR.played;CR.played=true;
+  // first game of the day uses today's seed, so fans sharing a link compare the same matchups
+  rng=first?rngFrom('cr:'+CR.id+today):Math.random;
+  pool=[...CR.videos].sort((a,b)=>a.id<b.id?-1:1);
+  used=new Set();round=0;total=0;log=[];fixed=null;
+  setRange(pool);
+  $('arena').hidden=false;
+  next();
+}
+
 // ---------- events ----------
 for(const [k,el] of [[0,$('cA')],[1,$('cB')]])el.addEventListener('click',e=>{
   if(e.target.closest('.pv'))return preview(k);
@@ -844,8 +1002,8 @@ const lockAny=()=>mode==='versus'?vsLock():reveal();
 $('slider').addEventListener('input',showVal);
 $('lockBtn').addEventListener('click',lockAny);
 $('backBtn').addEventListener('click',()=>{pick=-1;draw(false);$('est').hidden=true});
-$('againBtn').addEventListener('click',()=>mode==='versus'?vsAgain():start(mode==='daily'?'practice':mode));
-$('lobbyBtn').addEventListener('click',openLobby);
+$('againBtn').addEventListener('click',()=>mode==='versus'?vsAgain():mode==='creator'?startCreator():start(mode==='daily'?'practice':mode));
+$('lobbyBtn').addEventListener('click',()=>mode==='creator'?openCreators():openLobby());
 $('shareBtn').addEventListener('click',share);
 $('statsBtn').addEventListener('click',openStats);
 $('soundBtn').addEventListener('click',()=>{SET.sound=SET.sound===false;save();soundUI();SFX.pick()});
@@ -862,12 +1020,16 @@ $('localBtn').addEventListener('click',()=>{
   vsStart('local',[{name:p1},{name:p2}],makeMatch(),0);
 });
 $('hostBtn').addEventListener('click',hostRoom);
+$('crForm').addEventListener('submit',e=>{e.preventDefault();lookupCreator()});
+$('crPlay').addEventListener('click',startCreator);
+$('crShare').addEventListener('click',()=>copyTo(`How well do you know ${CR.title}'s videos? Play the ViewGuessr challenge: ${crLink()}`,$('crShare')));
+$('crChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;$('crIn').value=b.dataset.h;lookupCreator()});
 $('joinBtn').addEventListener('click',joinRoom);
 $('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});
-for(const b of document.querySelectorAll('.tabs button'))b.addEventListener('click',()=>{if(!V.length)return;b.dataset.m==='versus'?openLobby():start(b.dataset.m)});
+for(const b of document.querySelectorAll('.tabs button'))b.addEventListener('click',()=>{if(!V.length)return;b.dataset.m==='versus'?openLobby():b.dataset.m==='creator'?openCreators():start(b.dataset.m)});
 document.addEventListener('keydown',e=>{
   if(!$('ov').hidden){if(e.key==='Escape')closeStats();return}
-  if(!$('cover').hidden||!$('lobby').hidden||$('arena').hidden)return;
+  if(!$('cover').hidden||!$('lobby').hidden||!$('crLobby').hidden||$('arena').hidden)return;
   if(/TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)&&e.key==='Enter')return;
   if(/TEXTAREA|SELECT/.test(e.target.tagName))return;
   if(e.target.tagName==='INPUT'&&(e.target.type!=='range'||e.key!=='Enter'))return;

@@ -208,5 +208,11 @@
         }
       ]
     }
-  }
+  },
+  "creators": [
+    "@MrBeast",
+    "@PewDiePie",
+    "@DudePerfect",
+    "@markiplier"
+  ]
 }

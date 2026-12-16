@@ -1,7 +1,7 @@
 // ViewGuessr service worker: lets the game open offline and load faster.
 // Bump VERSION when you change files, so players get the new copy.
-const VERSION = 'vg-v3';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'data/videos.json'];
+const VERSION = 'vg-v4';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'config.js', 'data/videos.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   // Video data and the page itself: try the network first so players see fresh counts, fall back to cache offline
-  if (url.origin === location.origin && (/\/(videos|daily)\.json$/.test(url.pathname) || req.mode === 'navigate')) {
+  if (url.origin === location.origin && ((/\/(videos|daily)\.json$|\/creators\/|config\.js$/.test(url.pathname)) || req.mode === 'navigate')) {
     e.respondWith(fetch(req).then(res => {
       const copy = res.clone();
       caches.open(VERSION).then(c => c.put(req, copy));

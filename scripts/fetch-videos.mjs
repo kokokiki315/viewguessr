@@ -1,7 +1,7 @@
 // Fetches live view counts for every video listed in data/sources.json
 // and writes data/videos.json for the game. Runs daily in GitHub Actions.
 // Usage: YT_API_KEY=xxx node scripts/fetch-videos.mjs
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
 const KEY = process.env.YT_API_KEY;
 if (!KEY) { console.error('Missing YT_API_KEY environment variable'); process.exit(1); }
@@ -147,3 +147,41 @@ for (let off = -1; off <= 7; off++) {          // -1 covers players whose local 
 const sorted = Object.fromEntries(Object.keys(days).sort().map(k => [k, days[k]]));
 await writeFile('data/daily.json', JSON.stringify({ updated: new Date().toISOString(), days: sorted }, null, 1) + '\n');
 console.log(`daily puzzles: ${made} new, ${Object.keys(sorted).length} stored`);
+
+// 4. Creator pages: ready-made for featured channels, so fan traffic costs no quota.
+//    Each holds the channel's 50 most-viewed videos plus its latest 200 uploads.
+await mkdir('data/creators', { recursive: true });
+const index = [];
+for (const handle of src.creators || []) {
+  try {
+    const ch = (await api('channels', { part: 'snippet,contentDetails,statistics', forHandle: handle })).items?.[0];
+    if (!ch) throw new Error('channel not found');
+    const vids = new Set();
+    const top = await api('search', { part: 'id', channelId: ch.id, order: 'viewCount', type: 'video', maxResults: 50 });
+    for (const it of top.items) if (it.id?.videoId) vids.add(it.id.videoId);
+    let pageToken = '';
+    for (let i = 0; i < 4; i++) {
+      const r = await api('playlistItems', { part: 'contentDetails', playlistId: ch.contentDetails.relatedPlaylists.uploads, maxResults: 50, ...(pageToken && { pageToken }) });
+      for (const it of r.items) vids.add(it.contentDetails.videoId);
+      if (!(pageToken = r.nextPageToken)) break;
+    }
+    const list = [...vids], cv = [];
+    for (let i = 0; i < list.length; i += 50) {
+      const r = await api('videos', { part: 'snippet,statistics', id: list.slice(i, i + 50).join(',') });
+      for (const it of r.items) {
+        const views = Number(it.statistics?.viewCount);
+        if (Number.isFinite(views) && views >= 1000) cv.push({ id: it.id, title: cleanTitle(it.snippet.title), channel: ch.snippet.title, views, year: Number(it.snippet.publishedAt?.slice(0, 4)) || 0 });
+      }
+    }
+    cv.sort((a, b) => b.views - a.views);
+    const key = handle.replace(/^@/, '').toLowerCase();
+    const info = { handle: ch.snippet.customUrl || handle, id: ch.id, title: ch.snippet.title, avatar: ch.snippet.thumbnails?.default?.url || '',
+      subs: ch.statistics?.hiddenSubscriberCount ? 0 : Number(ch.statistics?.subscriberCount) || 0 };
+    await writeFile(`data/creators/${key}.json`, JSON.stringify({ ...info, updated: new Date().toISOString(), videos: cv }) + '\n');
+    index.push({ key, ...info, count: cv.length });
+    console.log(`creator ${handle}: ${cv.length} videos`);
+  } catch (e) {
+    console.warn(`skipped creator ${handle}: ${e.message}`);
+  }
+}
+await writeFile('data/creators/index.json', JSON.stringify({ updated: new Date().toISOString(), creators: index }, null, 1) + '\n');

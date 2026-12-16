@@ -9,6 +9,7 @@ Two YouTube videos, one question: **which has more views?** Pick the bigger one,
 - **Daily challenge:** the same 5 matchups for every player each day, getting harder from round 1 to 5, with a Wordle-style shareable result and day streaks
 - **Practice:** unlimited games with a choice of pack and difficulty
 - **Endless:** higher/lower until your first wrong pick
+- **Creators:** play any channel's own videos ("How well do you know MrBeast?") and send fans a challenge link; featured creators are pre-built nightly, any other channel loads live
 - **Versus:** send a challenge link with your score to beat, play a pass-the-device duel, or play live on two devices with a room code (peer-to-peer via [PeerJS](https://peerjs.com/), no server of our own)
 - **Packs:** Music, K-pop, Latin, Kids, Creators, Viral classics, Singapore & Malaysia
 - **Real thumbnails, 12-second clip previews and live view counts**, refreshed daily from the YouTube Data API, with titles tidied up (no hashtags, emoji or "(Official Video)")
@@ -34,6 +35,17 @@ Daily puzzles are chosen a week ahead by the updater and stored in `data/daily.j
 3. **Get a YouTube API key.** In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable **YouTube Data API v3**, then go to Credentials → Create credentials → API key. Restrict the key to the YouTube Data API v3.
 4. **Add the key to GitHub.** Go to Settings → Secrets and variables → Actions → New repository secret. Name it `YT_API_KEY` and paste the key.
 5. **Run the updater once.** Go to the Actions tab → *Update video data* → Run workflow. When it finishes, `data/videos.json` holds a few hundred videos with live counts. After that it runs automatically every day at 00:05 Singapore time.
+
+## Creator mode: live lookup key (optional)
+
+Featured creators (the `creators` list in `data/sources.json`) are built every night and cost players nothing. To let players load **any** channel, the page needs a second, public API key in `config.js`:
+
+1. In Google Cloud Console → Credentials, create another API key.
+2. Application restrictions: **Websites**, add `https://kokokiki315.github.io/*`.
+3. API restrictions: **YouTube Data API v3** only.
+4. Paste it into `config.js` (`window.VG_KEY = '...'`) and commit.
+
+This key is visible in the page, which is normal for browser keys; the website restriction stops other sites using it. Each new channel costs about 9 of the 10,000 daily units and is remembered on the player's device for a day. Keep this key separate from the `YT_API_KEY` secret.
 
 ## Adding videos and packs
 
