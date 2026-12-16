@@ -1,0 +1,41 @@
+{
+ "updated": "2026-12-16T07:47:18.711Z",
+ "creators": [
+  {
+   "key": "mrbeast",
+   "handle": "@mrbeast",
+   "id": "UCX6OQ3DkcsbYNE6H8uQQuVA",
+   "title": "MrBeast",
+   "avatar": "https://yt3.ggpht.com/nxYrc_1_2f77DoBadyxMTmv7ZpRZapHR5jbuYe7PlPd5cIRJxtNNEYyOC0ZsxaDyJJzXrnJiuDE=s88-c-k-c0x00ffffff-no-rj",
+   "subs": 531000000,
+   "count": 237
+  },
+  {
+   "key": "pewdiepie",
+   "handle": "@pewdiepie",
+   "id": "UC-lHJZR3Gqxm24_Vd_AJ5Yw",
+   "title": "PewDiePie",
+   "avatar": "https://yt3.ggpht.com/vik8mAiwHQbXiFyKfZ3__p55_VBdGvwxPpuPJBBwdbF0PjJxikXhrP-C3nLQAMAxGNd_-xQCIg=s88-c-k-c0x00ffffff-no-rj",
+   "subs": 109000000,
+   "count": 250
+  },
+  {
+   "key": "dudeperfect",
+   "handle": "@dudeperfect",
+   "id": "UCRijo3ddMTht_IHyNSNXpNQ",
+   "title": "Dude Perfect",
+   "avatar": "https://yt3.ggpht.com/nZRsCgyfOVFhBzY-YFV8AhdMcYAybNZ8uttjcsrUGOnGRSVF5yKqRh6XHIs_o03TcbixvlOZ=s88-c-k-c0x00ffffff-no-rj",
+   "subs": 63000000,
+   "count": 250
+  },
+  {
+   "key": "markiplier",
+   "handle": "@markiplier",
+   "id": "UC7_YxT-KID8kRbqZo7MyscQ",
+   "title": "Markiplier",
+   "avatar": "https://yt3.ggpht.com/ytc/AIdro_nfDvwu14-iN5YZcaLIomwno1_3oFcYTmG5_kn7SMj_nec=s88-c-k-c0x00ffffff-no-rj",
+   "subs": 39000000,
+   "count": 249
+  }
+ ]
+}
