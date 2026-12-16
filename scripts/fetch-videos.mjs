@@ -81,9 +81,20 @@ for (const [pack, def] of Object.entries(src.packs)) {
 // 2. Look up titles and stats, 50 IDs per request
 const ids = [...packOf.keys()];
 const videos = [];
+// If YouTube rejects a batch, split it in half and retry, so one odd video can't stop the whole run
+async function videoBatch(batch) {
+  try {
+    return (await api('videos', { part: 'snippet,statistics', id: batch.join(',') })).items;
+  } catch (e) {
+    if (batch.length === 1) { console.warn(`skipped video ${batch[0]}: ${e.message}`); return []; }
+    const mid = batch.length >> 1;
+    return [...await videoBatch(batch.slice(0, mid)), ...await videoBatch(batch.slice(mid))];
+  }
+}
 for (let i = 0; i < ids.length; i += 50) {
-  const batch = ids.slice(i, i + 50);
-  const r = await api('videos', { part: 'snippet,statistics', id: batch.join(','), maxResults: 50 });
+  const batch = ids.slice(i, i + 50).filter(id => /^[\w-]{11}$/.test(id));
+  if (!batch.length) continue;
+  const r = { items: await videoBatch(batch) };
   const found = new Set();
   for (const it of r.items) {
     found.add(it.id);
@@ -167,7 +178,7 @@ for (const handle of src.creators || []) {
     }
     const list = [...vids], cv = [];
     for (let i = 0; i < list.length; i += 50) {
-      const r = await api('videos', { part: 'snippet,statistics', id: list.slice(i, i + 50).join(',') });
+      const r = { items: await videoBatch(list.slice(i, i + 50).filter(id => /^[\w-]{11}$/.test(id))) };
       for (const it of r.items) {
         const views = Number(it.statistics?.viewCount);
         if (Number.isFinite(views) && views >= 1000) cv.push({ id: it.id, title: cleanTitle(it.snippet.title), channel: ch.snippet.title, views, year: Number(it.snippet.publishedAt?.slice(0, 4)) || 0 });
