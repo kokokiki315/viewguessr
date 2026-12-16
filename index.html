@@ -587,8 +587,7 @@ const closeStats=()=>{$('ov').hidden=true;$('statsBtn').focus()};
 
 // ---------- versus ----------
 let VS=null;
-const NET={peer:null,conn:null,host:false,opp:'',closing:false};
-const PREFIX='viewguessr-room-';
+const NET={room:null,act:null,peer:null,host:false,opp:'',closing:false,t1:0,t2:0};
 const myName=()=>($('nameIn').value.trim()||'Player').slice(0,16);
 const base=()=>location.origin+location.pathname;
 const slim=v=>({id:v.id,title:v.title,channel:v.channel,views:v.views,year:v.year});
@@ -773,55 +772,63 @@ async function copyText(t,btn){
   catch(e){$('roomBox').insertAdjacentHTML('beforeend',`<textarea rows="3" aria-label="Invite">${esc(t)}</textarea>`)}
 }
 
-// ---------- online (PeerJS) ----------
-function loadPeer(){
-  if(window.Peer)return Promise.resolve();
-  return new Promise((res,rej)=>{const s=document.createElement('script');
-    s.src='https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js';s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)});
-}
+// ---------- online rooms ----------
+// Players find each other through many public relays at once (Trystero, bundled in vendor/),
+// then play over a direct browser-to-browser connection. No server of our own.
+const APP_ID='kokokiki315.github.io/viewguessr';
+let NETLIB=null;
+const loadNet=()=>NETLIB||(NETLIB=import('./vendor/trystero.min.mjs').catch(e=>{NETLIB=null;throw e}));
 const code5=()=>Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join('');
 function roomMsg(html){$('roomBox').hidden=false;$('roomBox').innerHTML=html}
+const NETQ=[];
 function netClose(){
-  NET.closing=true;
-  try{NET.conn&&NET.conn.close()}catch(e){}
-  try{NET.peer&&NET.peer.destroy()}catch(e){}
-  NET.peer=NET.conn=null;NET.opp='';NETQ.length=0;
+  NET.closing=true;clearTimeout(NET.t1);clearTimeout(NET.t2);
+  try{NET.room&&NET.room.leave()}catch(e){}
+  NET.room=NET.act=NET.peer=null;NET.opp='';NETQ.length=0;
   setTimeout(()=>NET.closing=false,0);
 }
-const NETQ=[];
-function send(m){try{if(NET.conn&&NET.conn.open)NET.conn.send(m);else NETQ.push(m)}catch(e){}}
+function send(m){
+  if(NET.act&&NET.peer){Promise.resolve(NET.act.send(m,{target:NET.peer})).catch(()=>{})}
+  else NETQ.push(m);
+}
+function adopt(peerId){
+  NET.peer=peerId;clearTimeout(NET.t1);clearTimeout(NET.t2);
+  send({t:'hello',name:myName()});
+  while(NETQ.length)send(NETQ.shift());
+}
+async function openRoom(code){
+  const lib=await loadNet();
+  const room=lib.joinRoom({appId:APP_ID,identity:'none',maxUsers:2},'room-'+code);
+  NET.room=room;
+  const act=room.makeAction('msg');NET.act=act;
+  act.onMessage((data,ctx)=>{
+    if(!NET.peer)adopt(ctx.peerId);        // a message can arrive before the join event
+    if(ctx.peerId===NET.peer)onNet(data);
+  });
+  room.onPeerJoin(({peerId})=>{
+    if(!NET.peer)return adopt(peerId);
+    if(peerId!==NET.peer)Promise.resolve(act.send({t:'full'},{target:peerId})).catch(()=>{});
+  });
+  room.onPeerLeave(({peerId})=>{if(peerId===NET.peer){NET.peer=null;netLost()}});
+  room.onError(err=>{if(err&&err.code==='room-full'&&!NET.peer)roomFull()});
+}
+const retryBtn=(label,fn)=>{roomMsg(label+'<div class="row"><button class="btn" id="netRetry">Try again</button></div>');$('netRetry').onclick=fn};
+function roomFull(){netClose();retryBtn('<p>That room already has two players. Ask your friend for a new code.</p>',joinRoom)}
 async function hostRoom(){
   netClose();roomMsg('Creating room…');
-  try{await loadPeer()}catch(e){return roomMsg('Could not load the online module. Check your internet connection.')}
   const code=code5();NET.host=true;
-  NET.peer=new Peer(PREFIX+code);
-  NET.peer.on('open',()=>{
-    roomMsg(`<p>Room code</p><b class="code">${code}</b><p>Send the code or the invite link to your friend.</p>
-      <div class="row"><button class="btn" id="copyRoom">Copy invite link</button></div><p>Waiting for your opponent to join…</p>`);
-    $('copyRoom').onclick=()=>copyText(`Join my ViewGuessr room: ${base()}?room=${code}`,$('copyRoom'));
-  });
-  NET.peer.on('connection',c=>{
-    if(NET.conn&&NET.conn.open){c.on('open',()=>{c.send({t:'full'});setTimeout(()=>c.close(),500)});return}
-    bindConn(c);
-  });
-  NET.peer.on('error',netErr);
+  try{await openRoom(code)}catch(e){return retryBtn('<p>Couldn’t load online play. Check your internet connection.</p>',hostRoom)}
+  roomMsg(`<p>Room code</p><b class="code">${code}</b><p>Send the code or the invite link to your friend, and keep this page open.</p>
+    <div class="row"><button class="btn" id="copyRoom">Copy invite link</button></div><p>Waiting for your opponent to join…</p>`);
+  $('copyRoom').onclick=()=>copyText(`Join my ViewGuessr room: ${base()}?room=${code}`,$('copyRoom'));
 }
 async function joinRoom(){
-  const code=$('codeIn').value.trim().toUpperCase();
-  if(code.length<5)return roomMsg('Enter the 5-letter room code your friend sent you.');
-  netClose();roomMsg('Connecting…');
-  try{await loadPeer()}catch(e){return roomMsg('Could not load the online module. Check your internet connection.')}
-  NET.host=false;
-  NET.peer=new Peer();
-  NET.peer.on('open',()=>bindConn(NET.peer.connect(PREFIX+code,{reliable:true})));
-  NET.peer.on('error',netErr);
-}
-function bindConn(c){
-  NET.conn=c;
-  c.on('open',()=>{send({t:'hello',name:myName()});while(NETQ.length)send(NETQ.shift())});
-  c.on('data',onNet);
-  c.on('close',netLost);
-  c.on('error',netLost);
+  const code=$('codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length!==5)return roomMsg('Enter the 5-letter room code your friend sent you.');
+  netClose();roomMsg(`Looking for room <b>${esc(code)}</b>…`);NET.host=false;
+  try{await openRoom(code)}catch(e){return retryBtn('<p>Couldn’t load online play. Check your internet connection.</p>',joinRoom)}
+  NET.t1=setTimeout(()=>{if(!NET.peer)roomMsg(`Still looking for room <b>${esc(code)}</b>… Make sure your friend’s room page is still open.`)},12000);
+  NET.t2=setTimeout(()=>{if(!NET.peer){netClose();retryBtn(`<p>Couldn’t find room <b>${esc(code)}</b>. Check the code, ask your friend to keep their page open, or try a different network (some school and office Wi-Fi blocks online play).</p>`,joinRoom)}},45000);
 }
 function hostMatch(){
   const pairs=makeMatch(),names=[myName(),NET.opp];
@@ -843,16 +850,7 @@ function onNet(m){
     else $('qSub').textContent=`${VS.players[1-VS.me].name} has locked in. Your move.`;
   }
   else if(m.t==='ready'&&VS&&VS.kind==='online'&&m.r===VS.round){VS.readyOpp=true;if(VS.readyMe)vsGo()}
-  else if(m.t==='full')roomMsg('That room already has two players. Ask your friend for a new code.');
-}
-function netErr(e){
-  const t=e&&e.type;
-  const msg=t==='peer-unavailable'?'Room not found. Check the code, or ask your friend to create a new room.':
-    t==='unavailable-id'?'That code is taken. Press Create room again.':
-    /network|server-error|socket/.test(t||'')?'Could not reach the matchmaking server. Check your connection and try again.':
-    'Connection problem. Try again.';
-  if(!$('lobby').hidden)roomMsg(esc(msg));
-  else cover('Connection problem',msg,'Back to Versus',openLobby);
+  else if(m.t==='full')roomFull();
 }
 function netLost(){
   if(NET.closing||mode!=='versus'||!VS||VS.kind!=='online')return;

@@ -1,6 +1,6 @@
 // ViewGuessr service worker: lets the game open offline and load faster.
 // Bump VERSION when you change files, so players get the new copy.
-const VERSION = 'vg-v4';
+const VERSION = 'vg-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'config.js', 'data/videos.json'];
 
 self.addEventListener('install', e => {

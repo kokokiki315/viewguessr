@@ -10,7 +10,7 @@ Two YouTube videos, one question: **which has more views?** Pick the bigger one,
 - **Practice:** unlimited games with a choice of pack and difficulty
 - **Endless:** higher/lower until your first wrong pick
 - **Creators:** play any channel's own videos ("How well do you know MrBeast?") and send fans a challenge link; featured creators are pre-built nightly, any other channel loads live
-- **Versus:** send a challenge link with your score to beat, play a pass-the-device duel, or play live on two devices with a room code (peer-to-peer via [PeerJS](https://peerjs.com/), no server of our own)
+- **Versus:** send a challenge link with your score to beat, play a pass-the-device duel, or play live on two devices with a room code (players find each other through many public relays with [Trystero](https://github.com/dmotz/trystero), bundled in `vendor/`, then play browser-to-browser; no server of our own)
 - **Packs:** Music, K-pop, Latin, Kids, Creators, Viral classics, Singapore & Malaysia
 - **Real thumbnails, 12-second clip previews and live view counts**, refreshed daily from the YouTube Data API, with titles tidied up (no hashtags, emoji or "(Official Video)")
 - **Installable app:** add it to your home screen; it opens offline with the last downloaded videos
